@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}Automated Resume Parser{% endblock %}</title>
+    
+    <!-- Meta tags for SEO -->
+    <meta name="description" content="AI-powered Automated Resume Parser that extracts candidate contacts, experience, education, and skills.">
+    <meta name="author" content="DeepMind Pair Programming Partner">
+    
+    <!-- Google Fonts - Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    
+    <!-- Bootstrap 5 CSS -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    
+    <!-- FontAwesome Icons -->
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+    
+    <!-- Custom Style Sheet -->
+    <link href="{{ url_for('static', filename='css/style.css') }}" rel="stylesheet">
+    
+    {% block head %}{% endblock %}
+</head>
+<body>
+    <!-- Toast Notification Container -->
+    <div class="toast-container" id="toastContainer">
+        <!-- Flask flashed messages will populate here as toasts -->
+    </div>
+
+    {% if current_user.is_authenticated %}
+        <!-- Sidebar Navigation -->
+        <nav class="sidebar">
+            <a href="{{ url_for('web.dashboard') }}" class="sidebar-brand">
+                <i class="fa-solid fa-file-invoice"></i>
+                <span>Resume Parser</span>
+            </a>
+            
+            <ul class="nav-menu">
+                <li>
+                    <a href="{{ url_for('web.dashboard') }}" class="nav-item-link {% if request.endpoint == 'web.dashboard' %}active{% endif %}">
+                        <i class="fa-solid fa-chart-pie"></i>
+                        <span>Dashboard</span>
+                    </a>
+                </li>
+                <li>
+                    <a href="{{ url_for('web.upload') }}" class="nav-item-link {% if request.endpoint == 'web.upload' %}active{% endif %}">
+                        <i class="fa-solid fa-cloud-arrow-up"></i>
+                        <span>Upload Resumes</span>
+                    </a>
+                </li>
+                <li>
+                    <a href="{{ url_for('web.search_page') }}" class="nav-item-link {% if request.endpoint == 'web.search_page' %}active{% endif %}">
+                        <i class="fa-solid fa-magnifying-glass"></i>
+                        <span>Search & Filter</span>
+                    </a>
+                </li>
+                <li class="mt-4 pt-3 border-top border-secondary">
+                    <a href="{{ url_for('auth.logout') }}" class="nav-item-link text-danger">
+                        <i class="fa-solid fa-right-from-bracket"></i>
+                        <span>Logout</span>
+                    </a>
+                </li>
+            </ul>
+        </nav>
+
+        <!-- Main Workspace -->
+        <div class="main-wrapper">
+            <header class="top-bar">
+                <div class="d-flex align-items-center gap-2">
+                    <i class="fa-regular fa-circle-user fs-4 text-secondary"></i>
+                    <span class="fw-semibold text-secondary">Hello, {{ current_user.username }}</span>
+                </div>
+            </header>
+
+            <main class="content-body">
+                {% block content %}{% endblock %}
+            </main>
+        </div>
+    {% else %}
+        <!-- Standalone Auth Page Content -->
+        <main>
+            {% block auth_content %}{% endblock %}
+        </main>
+    {% endif %}
+
+    <!-- Bootstrap 5 JS Bundle -->
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    
+    <!-- Global Helper Script for Toast Messages -->
+    <script>
+        function showToast(message, category = 'info') {
+            const container = document.getElementById('toastContainer');
+            
+            const colorClass = category === 'success' ? 'bg-success' :
+                               category === 'danger' ? 'bg-danger' :
+                               category === 'warning' ? 'bg-warning text-dark' : 'bg-primary';
+            
+            const toastHtml = `
+                <div class="toast align-items-center text-white ${colorClass} border-0 shadow" role="alert" aria-live="assertive" aria-atomic="true" data-bs-delay="4000">
+                    <div class="d-flex">
+                        <div class="toast-body">
+                            ${message}
+                        </div>
+                        <button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast" aria-label="Close"></button>
+                    </div>
+                </div>
+            `;
+            
+            // Append and show
+            const wrapper = document.createElement('div');
+            wrapper.innerHTML = toastHtml.trim();
+            const toastEl = wrapper.firstChild;
+            container.appendChild(toastEl);
+            
+            const toast = new bootstrap.Toast(toastEl);
+            toast.show();
+            
+            // Cleanup elements after they hide
+            toastEl.addEventListener('hidden.bs.toast', () => {
+                toastEl.remove();
+            });
+        }
+
+        // Parse flashed messages from backend
+        document.addEventListener('DOMContentLoaded', () => {
+            {% with messages = get_flashed_messages(with_categories=true) %}
+                {% if messages %}
+                    {% for category, msg in messages %}
+                        showToast("{{ msg }}", "{{ category }}");
+                    {% endfor %}
+                {% endif %}
+            {% endwith %}
+        });
+    </script>
+
+    {% block scripts %}{% endblock %}
+</body>
+</html>

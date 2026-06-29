@@ -1,0 +1,239 @@
+{% extends "base.html" %}
+
+{% block title %}Upload Resumes - Automated Resume Parser{% endblock %}
+
+{% block content %}
+<div class="container-fluid p-0">
+    <div class="mb-4">
+        <h1 class="h3 fw-bold text-white mb-1">Upload Resumes</h1>
+        <p class="text-secondary">Drag and drop candidate resumes (PDF, DOCX, DOC) to parse and index them using NLP.</p>
+    </div>
+
+    <div class="row">
+        <div class="col-12 col-xl-8">
+            <!-- Upload Drag-and-Drop Area -->
+            <div class="glass-card mb-4">
+                <div class="upload-zone" id="dropZone">
+                    <input type="file" id="fileInput" multiple accept=".pdf,.docx,.doc" class="d-none">
+                    <div class="upload-icon">
+                        <i class="fa-solid fa-cloud-arrow-up"></i>
+                    </div>
+                    <h5 class="text-white mb-2">Drag & Drop Resumes Here</h5>
+                    <p class="text-secondary mb-3">or click to browse your local files</p>
+                    <span class="badge bg-secondary">Supports PDF, DOCX, DOC (Max 16MB)</span>
+                </div>
+            </div>
+
+            <!-- Upload Queue List -->
+            <div class="glass-card d-none" id="queueCard">
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <h5 class="fw-semibold text-white mb-0">Upload Queue</h5>
+                    <span class="badge bg-primary" id="queueCount">0 files</span>
+                </div>
+                
+                <div class="list-group list-group-flush bg-transparent" id="fileQueue">
+                    <!-- Dynamic File Items -->
+                </div>
+
+                <div class="d-flex justify-content-end gap-2 mt-4">
+                    <button class="btn btn-outline-secondary" id="clearQueueBtn">Clear Queue</button>
+                    <button class="btn btn-primary" id="startUploadBtn">
+                        <i class="fa-solid fa-circle-arrow-up me-2"></i>Start Parsing
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-12 col-xl-4">
+            <!-- Upload Instructions Card -->
+            <div class="glass-card mb-4">
+                <h5 class="fw-semibold text-white mb-3">Instructions</h5>
+                <ul class="text-secondary small ps-3 mb-0">
+                    <li class="mb-2">You can upload multiple files at once.</li>
+                    <li class="mb-2">Resumes are processed asynchronously in the background.</li>
+                    <li class="mb-2">Once uploaded, parsing takes a few seconds per file depending on the resume length and structure.</li>
+                    <li class="mb-2">Check the <a href="{{ url_for('web.dashboard') }}" class="text-primary text-decoration-none">Dashboard</a> to view parsing status (Pending / Parsed).</li>
+                </ul>
+            </div>
+            
+            <!-- System Status Indicator -->
+            <div class="glass-card">
+                <h5 class="fw-semibold text-white mb-3">Parsing Engine Status</h5>
+                <div class="d-flex align-items-center gap-3">
+                    <div class="spinner-grow spinner-grow-sm text-success" role="status"></div>
+                    <div>
+                        <span class="text-white fw-medium d-block small">NLP Parser (spaCy en_core_web_sm)</span>
+                        <span class="text-secondary small">Ready and active</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    document.addEventListener('DOMContentLoaded', () => {
+        const dropZone = document.getElementById('dropZone');
+        const fileInput = document.getElementById('fileInput');
+        const queueCard = document.getElementById('queueCard');
+        const fileQueue = document.getElementById('fileQueue');
+        const queueCount = document.getElementById('queueCount');
+        const clearQueueBtn = document.getElementById('clearQueueBtn');
+        const startUploadBtn = document.getElementById('startUploadBtn');
+
+        let uploadQueue = [];
+
+        // Setup Drag & Drop Handlers
+        dropZone.addEventListener('click', () => fileInput.click());
+
+        ['dragenter', 'dragover'].forEach(eventName => {
+            dropZone.addEventListener(eventName, (e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                dropZone.classList.add('dragover');
+            }, false);
+        });
+
+        ['dragleave', 'drop'].forEach(eventName => {
+            dropZone.addEventListener(eventName, (e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                dropZone.classList.remove('dragover');
+            }, false);
+        });
+
+        dropZone.addEventListener('drop', (e) => {
+            const dt = e.dataTransfer;
+            const files = dt.files;
+            handleSelectedFiles(files);
+        });
+
+        fileInput.addEventListener('change', (e) => {
+            handleSelectedFiles(e.target.files);
+        });
+
+        function handleSelectedFiles(files) {
+            const allowedExtensions = ['pdf', 'docx', 'doc'];
+            
+            for (let i = 0; i < files.length; i++) {
+                const file = files[i];
+                const ext = file.name.split('.').pop().toLowerCase();
+                
+                if (!allowedExtensions.includes(ext)) {
+                    showToast(`File type not supported: ${file.name}`, 'danger');
+                    continue;
+                }
+                
+                // Avoid duplication in queue
+                if (uploadQueue.some(item => item.file.name === file.name && item.file.size === file.size)) {
+                    continue;
+                }
+
+                uploadQueue.push({
+                    file: file,
+                    status: 'queued',
+                    elementId: `queue-item-${Math.random().toString(36).substring(2, 9)}`
+                });
+            }
+            
+            renderQueue();
+        }
+
+        function renderQueue() {
+            if (uploadQueue.length === 0) {
+                queueCard.classList.add('d-none');
+                return;
+            }
+
+            queueCard.classList.remove('d-none');
+            queueCount.innerText = `${uploadQueue.length} file(s)`;
+            fileQueue.innerHTML = '';
+
+            uploadQueue.forEach(item => {
+                const sizeKB = (item.file.size / 1024).toFixed(1);
+                const ext = item.file.name.split('.').pop().toLowerCase();
+                const badgeColor = ext === 'pdf' ? 'bg-danger' : 'bg-primary';
+
+                let statusBadge = `<span class="badge bg-secondary">Queued</span>`;
+                if (item.status === 'uploading') {
+                    statusBadge = `<span class="badge bg-warning text-dark"><i class="fa-solid fa-spinner fa-spin me-1"></i>Uploading</span>`;
+                } else if (item.status === 'done') {
+                    statusBadge = `<span class="badge bg-success"><i class="fa-solid fa-check me-1"></i>Sent</span>`;
+                } else if (item.status === 'failed') {
+                    statusBadge = `<span class="badge bg-danger">Failed</span>`;
+                }
+
+                const itemHtml = `
+                    <div class="list-group-item bg-transparent border-secondary d-flex justify-content-between align-items-center px-0 py-3" id="${item.elementId}">
+                        <div class="d-flex align-items-center gap-3">
+                            <span class="badge ${badgeColor} text-uppercase">${ext}</span>
+                            <div>
+                                <span class="text-white fw-medium d-block">${item.file.name}</span>
+                                <span class="text-muted small">${sizeKB} KB</span>
+                            </div>
+                        </div>
+                        <div class="d-flex align-items-center gap-3">
+                            ${statusBadge}
+                            ${item.status === 'queued' ? `<button class="btn btn-link text-danger p-0" onclick="removeQueueItem('${item.elementId}')"><i class="fa-regular fa-trash-can"></i></button>` : ''}
+                        </div>
+                    </div>
+                `;
+                fileQueue.insertAdjacentHTML('beforeend', itemHtml);
+            });
+        }
+
+        window.removeQueueItem = function(elementId) {
+            uploadQueue = uploadQueue.filter(item => item.elementId !== elementId);
+            renderQueue();
+        };
+
+        clearQueueBtn.addEventListener('click', () => {
+            uploadQueue = [];
+            renderQueue();
+        });
+
+        startUploadBtn.addEventListener('click', async () => {
+            const itemsToUpload = uploadQueue.filter(item => item.status === 'queued');
+            if (itemsToUpload.length === 0) return;
+
+            // Block control buttons during upload
+            startUploadBtn.disabled = true;
+            clearQueueBtn.disabled = true;
+
+            for (const item of itemsToUpload) {
+                item.status = 'uploading';
+                renderQueue();
+
+                const formData = new FormData();
+                formData.append('file', item.file);
+
+                try {
+                    const response = await fetch('/api/upload', {
+                        method: 'POST',
+                        body: formData
+                    });
+
+                    if (response.ok) {
+                        item.status = 'done';
+                        showToast(`Successfully uploaded ${item.file.name}. Parsing started.`, 'success');
+                    } else {
+                        item.status = 'failed';
+                        const errData = await response.json();
+                        showToast(`Failed uploading ${item.file.name}: ${errData.error || 'Server error'}`, 'danger');
+                    }
+                } catch (error) {
+                    item.status = 'failed';
+                    showToast(`Network error uploading ${item.file.name}`, 'danger');
+                }
+                renderQueue();
+            }
+
+            // Unblock control buttons
+            startUploadBtn.disabled = false;
+            clearQueueBtn.disabled = false;
+        });
+    });
+</script>
+{% endblock %}

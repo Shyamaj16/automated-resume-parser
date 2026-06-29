@@ -1,0 +1,152 @@
+{% extends "base.html" %}
+
+{% block title %}Edit {{ candidate.name }} - Profile{% endblock %}
+
+{% block content %}
+<div class="container-fluid p-0">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <div>
+            <a href="{{ url_for('web.candidate_profile', candidate_id=candidate.id) }}" class="btn btn-sm btn-outline-secondary mb-2">
+                <i class="fa-solid fa-arrow-left me-2"></i>Cancel
+            </a>
+            <h1 class="h3 fw-bold text-white mb-0">Edit Candidate Details</h1>
+        </div>
+    </div>
+
+    <div class="glass-card">
+        <form id="editCandidateForm">
+            <h5 class="fw-semibold text-white mb-4 border-bottom border-secondary pb-2">Personal Information</h5>
+            
+            <div class="row g-3 mb-4">
+                <div class="col-12 col-md-6">
+                    <label for="candidateName" class="form-label">Full Name</label>
+                    <input type="text" class="form-control" id="candidateName" value="{{ candidate.name }}" required>
+                </div>
+                <div class="col-12 col-md-6">
+                    <label for="candidateEmail" class="form-label">Email Address</label>
+                    <input type="email" class="form-control" id="candidateEmail" value="{{ candidate.email or '' }}">
+                </div>
+                <div class="col-12 col-md-6">
+                    <label for="candidatePhone" class="form-label">Phone Number</label>
+                    <input type="text" class="form-control" id="candidatePhone" value="{{ candidate.phone or '' }}">
+                </div>
+                <div class="col-12 col-md-6">
+                    <label for="candidateAddress" class="form-label">Address</label>
+                    <textarea class="form-control" id="candidateAddress" rows="1">{{ candidate.address or '' }}</textarea>
+                </div>
+            </div>
+
+            <h5 class="fw-semibold text-white mb-4 border-bottom border-secondary pb-2">Professional Profiles & Details</h5>
+            
+            <div class="row g-3 mb-4">
+                <div class="col-12 col-md-6">
+                    <label for="candidateLinkedin" class="form-label">LinkedIn Profile URL</label>
+                    <input type="url" class="form-control" id="candidateLinkedin" value="{{ candidate.linkedin or '' }}">
+                </div>
+                <div class="col-12 col-md-6">
+                    <label for="candidateGithub" class="form-label">GitHub Profile URL</label>
+                    <input type="url" class="form-control" id="candidateGithub" value="{{ candidate.github or '' }}">
+                </div>
+                <div class="col-12 col-md-6">
+                    <label for="candidateExperience" class="form-label">Total Experience (Years)</label>
+                    <input type="number" step="0.5" class="form-control" id="candidateExperience" value="{{ candidate.experience_years or 0.0 }}">
+                </div>
+                <div class="col-12 col-md-6">
+                    <label for="candidateSkills" class="form-label">Skills (Comma-separated)</label>
+                    <input type="text" class="form-control" id="candidateSkills" value="{% for s in candidate.skills %}{{ s.skill_name }}{% if not loop.last %}, {% endif %}{% endfor %}" placeholder="e.g. Python, Flask, Docker">
+                </div>
+            </div>
+
+            <h5 class="fw-semibold text-white mb-4 border-bottom border-secondary pb-2">Academic Information</h5>
+            
+            <div class="row g-3 mb-4">
+                <div class="col-12 col-md-3">
+                    <label for="candidateDegree" class="form-label">Degree</label>
+                    <input type="text" class="form-control" id="candidateDegree" value="{{ edu.degree or '' }}" placeholder="e.g. B.Tech Computer Science">
+                </div>
+                <div class="col-12 col-md-5">
+                    <label for="candidateSchool" class="form-label">College / University</label>
+                    <input type="text" class="form-control" id="candidateSchool" value="{{ edu.school or '' }}" placeholder="e.g. Stanford University">
+                </div>
+                <div class="col-12 col-md-2">
+                    <label for="candidateGradYear" class="form-label">Graduation Year</label>
+                    <input type="text" class="form-control" id="candidateGradYear" value="{{ edu.graduation_year or '' }}" placeholder="e.g. 2024">
+                </div>
+                <div class="col-12 col-md-2">
+                    <label for="candidateGPA" class="form-label">GPA / CGPA</label>
+                    <input type="text" class="form-control" id="candidateGPA" value="{{ edu.gpa or '' }}" placeholder="e.g. 3.8/4.0">
+                </div>
+            </div>
+
+            <div class="d-flex justify-content-end gap-2 border-top border-secondary pt-4">
+                <a href="{{ url_for('web.candidate_profile', candidate_id=candidate.id) }}" class="btn btn-outline-secondary">Cancel</a>
+                <button type="submit" class="btn btn-primary" id="saveBtn">
+                    <i class="fa-solid fa-floppy-disk me-2"></i>Save Changes
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    document.getElementById('editCandidateForm').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        
+        const saveBtn = document.getElementById('saveBtn');
+        saveBtn.disabled = true;
+        saveBtn.innerHTML = `<i class="fa-solid fa-spinner fa-spin me-2"></i>Saving...`;
+
+        // Extract skills
+        const skillsString = document.getElementById('candidateSkills').value;
+        const skillsArray = skillsString.split(',')
+            .map(s => s.trim())
+            .filter(s => s.length > 0);
+
+        // Package payload
+        const payload = {
+            name: document.getElementById('candidateName').value.strip ? document.getElementById('candidateName').value.strip() : document.getElementById('candidateName').value.trim(),
+            email: document.getElementById('candidateEmail').value || null,
+            phone: document.getElementById('candidatePhone').value || null,
+            address: document.getElementById('candidateAddress').value || null,
+            linkedin: document.getElementById('candidateLinkedin').value || null,
+            github: document.getElementById('candidateGithub').value || null,
+            experience_years: parseFloat(document.getElementById('candidateExperience').value) || 0.0,
+            skills: skillsArray,
+            education: {
+                degree: document.getElementById('candidateDegree').value || 'Not Specified',
+                school: document.getElementById('candidateSchool').value || 'Not Specified',
+                graduation_year: document.getElementById('candidateGradYear').value || 'Not Specified',
+                gpa: document.getElementById('candidateGPA').value || 'Not Specified'
+            }
+        };
+
+        try {
+            const response = await fetch(`/api/candidate/{{ candidate.id }}`, {
+                method: 'PUT',
+                headers: {
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify(payload)
+            });
+
+            if (response.ok) {
+                showToast("Candidate profile updated successfully.", "success");
+                setTimeout(() => {
+                    window.location.href = "{{ url_for('web.candidate_profile', candidate_id=candidate.id) }}";
+                }, 1000);
+            } else {
+                const data = await response.json();
+                showToast(`Failed updating candidate: ${data.error || 'Server error'}`, "danger");
+                saveBtn.disabled = false;
+                saveBtn.innerHTML = `<i class="fa-solid fa-floppy-disk me-2"></i>Save Changes`;
+            }
+        } catch (error) {
+            showToast("Network error updating candidate details.", "danger");
+            saveBtn.disabled = false;
+            saveBtn.innerHTML = `<i class="fa-solid fa-floppy-disk me-2"></i>Save Changes`;
+        }
+    });
+</script>
+{% endblock %}
